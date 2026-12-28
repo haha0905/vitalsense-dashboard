@@ -15,6 +15,7 @@ export async function apiRequest(path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers)
   headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (separateFrontend) headers.set('ngrok-skip-browser-warning', '1')
   const response = await fetch(apiUrl(path), {
     ...init, headers, credentials: separateFrontend ? 'omit' : 'include',
   })
