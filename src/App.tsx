@@ -146,9 +146,13 @@ export default function App() {
   useEffect(() => {
     if (!activeId) { setRecord(null); setWave(null); return }
     let cancelled = false
-    Promise.all([api(`/measurements/${activeId}`), api(`/measurements/${activeId}/waveform`)])
-      .then(([m, w]) => { if (!cancelled) { setRecord(m); setWave(w) } })
-      .catch(e => !cancelled && setError(e.message))
+    const available = history.find((item: Any) => item.id === activeId) || (resident?.latest?.id === activeId ? resident.latest : null)
+    if (available) setRecord(available)
+    setWave(null)
+    api(`/measurements/${activeId}`).then(m => { if (!cancelled) setRecord(m) })
+      .catch(e => { if (!cancelled) setError(e.message) })
+    api(`/measurements/${activeId}/waveform`).then(w => { if (!cancelled) setWave(w) })
+      .catch(e => { if (!cancelled) setError(e.message) })
     return () => { cancelled = true }
   }, [activeId, refreshTick])
 
@@ -174,10 +178,12 @@ export default function App() {
     if (expanded === id) { setExpanded(null); setFrozenOrder(null); setHistoricalId(null); return }
     if (!frozenOrder) setFrozenOrder(sorted.map((r: Any) => r.id))
     const next = sorted.find((r: Any) => r.id === id)
-    setExpanded(id); setHistoricalId(null); setHistory([]); setRecord(null); setWave(null)
+    setExpanded(id); setHistoricalId(null); setHistory([]); setRecord(next?.latest || null); setWave(null)
     setTrendPeriod('day'); setTrendAnchor(taipeiDay(next?.latest?.measured_at) || taipeiDay(new Date().toISOString()))
   }
   const viewMeasurement = (id: string | null) => {
+    setRecord(id ? history.find((item: Any) => item.id === id) || null : resident?.latest || null)
+    setWave(null)
     setHistoricalId(id)
     window.requestAnimationFrame(() => measurementSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' }))
   }
