@@ -82,6 +82,7 @@ export default function App() {
   const [info, setInfo] = useState<{ key: string, resident: Any } | null>(null)
   const [toast, setToast] = useState('')
   const [refreshTick, setRefreshTick] = useState(0)
+  const skipNextBoardFetch = useRef(false)
   const [view, setView] = useState<'overview' | 'manage'>('overview')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const refresh = () => setRefreshTick(v => v + 1)
@@ -90,7 +91,12 @@ export default function App() {
   useEffect(() => {
     const role = location.pathname.startsWith('/patient') ? 'patient' : 'doctor'
     const demo = () => api(`/auth/demo-session?role=${role}`, { method: 'POST' }).then(setMe).catch(e => setError(e.message))
-    api('/auth/me').then(account => account.role === role ? setMe(account) : localBrowser ? demo() : undefined)
+    const initial = role === 'doctor' ? api('/care/bootstrap').then(({ account, board }) => {
+      skipNextBoardFetch.current = true
+      setBoard(board)
+      setMe(account)
+    }) : api('/auth/me').then(account => account.role === role ? setMe(account) : localBrowser ? demo() : undefined)
+    initial
       .catch(() => localBrowser ? demo() : undefined).finally(() => setAuthReady(true))
   }, [])
   const submitLogin = async (event: FormEvent) => {
@@ -109,6 +115,7 @@ export default function App() {
   }
   useEffect(() => {
     if (me?.role !== 'doctor' && me?.role !== 'admin') return
+    if (skipNextBoardFetch.current) { skipNextBoardFetch.current = false; return }
     api('/care/residents').then(setBoard).catch(e => setError(e.message))
   }, [me, refreshTick])
   useEffect(() => {
