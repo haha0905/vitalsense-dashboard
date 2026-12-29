@@ -37,11 +37,11 @@ function useLive(enabled: boolean, refresh: () => void) {
   latest.current = refresh
   useEffect(() => {
     if (!enabled) return
-    let closed = false, ws: WebSocket | undefined, retry: number | undefined, ping: number | undefined
+    let closed = false, firstConnection = true, ws: WebSocket | undefined, retry: number | undefined, ping: number | undefined
     const connect = () => {
       setState('連線中')
       ws = doctorSocket()
-      ws.onopen = () => { setState('已連線'); latest.current(); ping = window.setInterval(() => ws?.readyState === 1 && ws.send(JSON.stringify({ type: 'ping' })), 20000) }
+      ws.onopen = () => { setState('已連線'); if (firstConnection) firstConnection = false; else latest.current(); ping = window.setInterval(() => ws?.readyState === 1 && ws.send(JSON.stringify({ type: 'ping' })), 20000) }
       ws.onmessage = event => {
         const data = JSON.parse(event.data)
         if (['measurement_created', 'measurement_updated', 'measurement_progress_updated', 'personal_baseline_updated', 'reminder_updated', 'notification_updated', 'resident_created', 'resident_updated', 'resident_deleted', 'resident_restored'].includes(data.type)) latest.current()
